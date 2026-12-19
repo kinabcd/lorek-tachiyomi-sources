@@ -1,15 +1,94 @@
 [versions]
-# Kotlin and the libraries below match Suwayomi-Server, which runs the same
-# extensions: they are what an extension finds at run time.
+# Kotlin and the libraries below match Suwayomi-Server (third_party/suwayomi),
+# which runs the same extensions: they are what an extension finds at run
+# time. okhttp's major version is fixed by the extensions.
 kotlin = "2.4.21"
 coroutines = "1.11.0"
 serialization = "1.13.0"
+xmlserialization = "1.0.2"
 jvmTarget = "21"
+okhttp = "5.5.1"
+koin = "4.2.2"
+dex2jar = "2.4.39"
+polyglot = "25.5.5.0.3"
+settings = "1.3.0"
+twelvemonkeys = "3.15.3"
 
 [libraries]
-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+coroutines-jdk8 = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-jdk8", version.ref = "coroutines" }
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+serialization-json-okio = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-okio", version.ref = "serialization" }
+serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "serialization" }
+serialization-xml-core = { module = "io.github.pdvrieze.xmlutil:core", version.ref = "xmlserialization" }
+serialization-xml = { module = "io.github.pdvrieze.xmlutil:serialization-jvm", version.ref = "xmlserialization" }
+
+slf4j = "org.slf4j:slf4j-api:2.0.20"
+logback = "ch.qos.logback:logback-classic:1.6.8"
+kotlinlogging = "io.github.oshai:kotlin-logging-jvm:8.0.7"
+
+okhttp-core = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-logging = { module = "com.squareup.okhttp3:logging-interceptor", version.ref = "okhttp" }
+okhttp-dnsoverhttps = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp" }
+okhttp-brotli = { module = "com.squareup.okhttp3:okhttp-brotli", version.ref = "okhttp" }
+okhttp-zstd = { module = "com.squareup.okhttp3:okhttp-zstd", version.ref = "okhttp" }
+okio = "com.squareup.okio:okio:3.18.2"
+
+koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
+injekt = "com.github.null2264:injekt-koin:ee267b2e27"
+rxjava = "io.reactivex:rxjava:1.3.8"
+jsoup = "org.jsoup:jsoup:1.24.1"
+config = "com.typesafe:config:1.4.10"
+config4k = "io.github.config4k:config4k:0.7.0"
+appdirs = "ca.gosyer:kotlin-multiplatform-appdirs:2.0.0"
+cache4k = "io.github.reactivecircus.cache4k:cache4k:0.14.0"
+natsort = "com.github.gpanther:java-nat-sort:natural-comparator-1.1"
+jackson-annotations = "com.fasterxml.jackson.core:jackson-annotations:2.23"
+
+android-stubs = "com.github.Suwayomi:android-jar:1.0.0"
+android-annotations = "androidx.annotation:annotation:1.11.0"
+xmlpull = "xmlpull:xmlpull:1.1.3.4a"
+apksig = "com.android.tools.build:apksig:9.5.2"
+asm = "org.ow2.asm:asm:9.11.1"
+dex2jar-translator = { module = "de.femtopedia.dex2jar:dex-translator", version.ref = "dex2jar" }
+dex2jar-tools = { module = "de.femtopedia.dex2jar:dex-tools", version.ref = "dex2jar" }
+apk-parser = "net.dongliu:apk-parser:2.6.10"
+
+polyglot-core = { module = "org.graalvm.polyglot:polyglot", version.ref = "polyglot" }
+polyglot-graaljs = { module = "org.graalvm.polyglot:js-community", version.ref = "polyglot" }
+settings-core = { module = "com.russhwolf:multiplatform-settings-jvm", version.ref = "settings" }
+settings-serialization = { module = "com.russhwolf:multiplatform-settings-serialization-jvm", version.ref = "settings" }
+icu4j = "com.ibm.icu:icu4j:79.1"
+twelvemonkeys-common-lang = { module = "com.twelvemonkeys.common:common-lang", version.ref = "twelvemonkeys" }
+twelvemonkeys-common-io = { module = "com.twelvemonkeys.common:common-io", version.ref = "twelvemonkeys" }
+twelvemonkeys-common-image = { module = "com.twelvemonkeys.common:common-image", version.ref = "twelvemonkeys" }
+twelvemonkeys-imageio-core = { module = "com.twelvemonkeys.imageio:imageio-core", version.ref = "twelvemonkeys" }
+twelvemonkeys-imageio-metadata = { module = "com.twelvemonkeys.imageio:imageio-metadata", version.ref = "twelvemonkeys" }
+twelvemonkeys-imageio-jpeg = { module = "com.twelvemonkeys.imageio:imageio-jpeg", version.ref = "twelvemonkeys" }
+twelvemonkeys-imageio-webp = { module = "com.twelvemonkeys.imageio:imageio-webp", version.ref = "twelvemonkeys" }
+imageio-webp = "com.github.usefulness:webp-imageio:0.11.0"
+
+[bundles]
+# What an extension uses from its host (keiyoushi's extensions-lib bundle).
+extension = [
+    "kotlin-reflect", "coroutines-core", "coroutines-jdk8",
+    "serialization-json", "serialization-json-okio", "serialization-protobuf",
+    "serialization-xml-core", "serialization-xml",
+    "okhttp-core", "okhttp-logging", "okhttp-dnsoverhttps", "okhttp-brotli", "okhttp-zstd", "okio",
+    "koin-core", "injekt", "rxjava", "jsoup",
+]
+# What third_party/suwayomi needs besides.
+suwayomi = [
+    "slf4j", "logback", "kotlinlogging",
+    "config", "config4k", "appdirs", "cache4k", "natsort", "jackson-annotations",
+    "android-stubs", "asm", "dex2jar-translator", "dex2jar-tools", "apk-parser",
+    "polyglot-core", "polyglot-graaljs", "settings-core", "settings-serialization", "icu4j",
+    "twelvemonkeys-common-lang", "twelvemonkeys-common-io", "twelvemonkeys-common-image",
+    "twelvemonkeys-imageio-core", "twelvemonkeys-imageio-metadata", "twelvemonkeys-imageio-jpeg",
+    "twelvemonkeys-imageio-webp", "imageio-webp",
+]
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
