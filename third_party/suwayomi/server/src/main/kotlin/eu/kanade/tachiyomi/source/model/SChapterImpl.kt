@@ -14,6 +14,23 @@ class SChapterImpl : SChapter {
 
     override var scanlator: String? = null
 
+    private var givenScanlators: List<String>? = null
+
+    override var scanlators: List<String>
+        get() =
+            givenScanlators ?: scanlator
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filterNot { it.isBlank() }
+                .orEmpty()
+        set(value) {
+            givenScanlators = value
+        }
+
+    override var thumbnail: SChapter.Thumbnail? = null
+
+    override var hasMusic: Boolean = false
+
     override var date_upload: Long = 0
 
     override var memo: JsonObject = JsonObject.EMPTY

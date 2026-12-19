@@ -12,15 +12,30 @@ interface SManga : Serializable {
 
     var thumbnail_url: String?
 
+    /** A wide image for headers. @since tachiyomix 1.7 */
+    var banner: String?
+
     var artist: String?
 
     var author: String?
 
     var status: Int
 
+    /** Age-based content rating; null if unknown. @since tachiyomix 1.7 */
+    var contentRating: ContentRating?
+
     var description: String?
 
     var genre: String?
+
+    /** Genres of the manga; genre split when not given. @since tachiyomix 1.7 */
+    var genres: List<String>
+
+    /** Ids of the manga on trackers. @since tachiyomix 1.7 */
+    var trackers: Map<Tracker, String>
+
+    /** Preferred reading mode, if the source knows it. @since tachiyomix 1.7 */
+    var readingMode: ReadingMode?
 
     var update_strategy: UpdateStrategy
 
@@ -39,15 +54,6 @@ interface SManga : Serializable {
      */
     var memo: JsonObject
 
-    fun getGenres(): List<String>? {
-        if (genre.isNullOrBlank()) return null
-        return genre
-            ?.split(", ")
-            ?.map { it.trim() }
-            ?.filterNot { it.isBlank() }
-            ?.distinct()
-    }
-
     fun copy() =
         create().also {
             it.url = url
@@ -56,11 +62,34 @@ interface SManga : Serializable {
             it.author = author
             it.description = description
             it.genre = genre
+            it.genres = genres
+            it.banner = banner
+            it.contentRating = contentRating
+            it.trackers = trackers
+            it.readingMode = readingMode
             it.status = status
             it.thumbnail_url = thumbnail_url
             it.update_strategy = update_strategy
             it.initialized = initialized
         }
+
+    enum class Tracker {
+        AniList,
+        Bangumi,
+        Comick,
+        Hikka,
+        Kitsu,
+        MangaBaka,
+        MangaUpdates,
+        MyAnimeList,
+        Shikimori,
+        AnimePlanet,
+        NovelUpdates,
+    }
+
+    enum class ContentRating { Everyone, Teen, Mature, Adults }
+
+    enum class ReadingMode { RightToLeft, LeftToRight, LongStrip }
 
     companion object {
         const val UNKNOWN = 0

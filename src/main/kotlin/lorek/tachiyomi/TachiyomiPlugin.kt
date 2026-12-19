@@ -3,38 +3,135 @@ package lorek.tachiyomi
 import lorek.tachiyomi.rpc.Field
 import lorek.tachiyomi.rpc.Instance
 import lorek.tachiyomi.rpc.InvalidException
+import lorek.tachiyomi.rpc.Option
 import lorek.tachiyomi.rpc.Plugin
+import lorek.tachiyomi.rpc.RemoteException
 import lorek.tachiyomi.rpc.Services
 import suwayomi.tachidesk.server.serverConfig
 import java.io.File
 
-/** TachiyomiPlugin serves the Tachiyomi extensions (APK files) of a folder. */
+/**
+ * TachiyomiPlugin serves one Tachiyomi extension per instance: a package of
+ * a repository, an index on the web or a folder of APKs.
+ */
 object TachiyomiPlugin : Plugin {
     override val name = "Tachiyomi 擴充"
 
     override val settings =
         listOf(
             Field(
-                key = "extensions",
-                label = "擴充資料夾",
+                key = "repo",
+                label = "擴充庫",
                 required = true,
-                placeholder = "/srv/lorek/tachiyomi",
-                help = "放 Tachiyomi 擴充 APK 的資料夾。新增或更新 APK 後，重新整理目錄就會載入。",
+                placeholder = "https://example.com/index.json",
+                help = "擴充庫 index.json 的網址，或放擴充 APK 的資料夾。從網路下載的 APK 會檢查是否由擴充庫的金鑰簽署。",
+                suggest = true,
+            ),
+            Field(
+                key = "package",
+                label = "擴充",
+                required = true,
+                placeholder = "eu.kanade.tachiyomi.extension.…",
+                help = "擴充的套件名稱；輸入名稱或語言可從擴充庫中搜尋。",
+                suggest = true,
             ),
         )
+
+    override val features = listOf("suggest", "fields")
+
+    override suspend fun suggest(
+        key: String,
+        query: String,
+        settings: Map<String, String>,
+    ): List<Option> {
+        val words = query.lowercase().split(' ').filter { it.isNotBlank() }
+        return when (key) {
+            "repo" -> {
+                Repos
+                    .known()
+                    .filter { r -> words.all { w -> w in r.location.lowercase() || w in r.name.lowercase() } }
+                    .map { Option(it.location, it.name, "${it.entries.size} 個擴充") }
+            }
+
+            "package" -> {
+                Repos
+                    .get(settings["repo"].orEmpty())
+                    .entries
+                    .filter { e -> words.all { w -> w in e.name.lowercase() || w in e.pkg.lowercase() || e.langs.any { it.lowercase() == w } } }
+                    .sortedBy { it.name.lowercase() }
+                    .take(50)
+                    .map { e ->
+                        val detail = listOfNotNull(e.langs.joinToString(", ").ifEmpty { null }, "v${e.version}", "NSFW".takeIf { e.nsfw })
+                        Option(e.pkg, e.name, detail.joinToString("・"))
+                    }
+            }
+
+            else -> {
+                emptyList()
+            }
+        }
+    }
+
+    override suspend fun fields(settings: Map<String, String>) = Prefs.fields(resolve(settings).newSources())
+
+    // The instance using each package: two would share its preferences.
+    private val holders = mutableMapOf<String, String>() // package → instance
 
     override suspend fun open(
         instance: String,
         settings: Map<String, String>,
         services: Services,
     ): Instance {
-        val path = settings["extensions"].orEmpty()
-        if (path.isEmpty()) throw InvalidException("請設定擴充資料夾")
-        val dir = File(path)
-        if (!dir.isDirectory) throw InvalidException("找不到擴充資料夾：$path")
-        if (ExtensionLoader.apks(dir).isEmpty()) throw InvalidException("擴充資料夾裡沒有 APK：$path")
+        // A test only lists the catalogs: it leaves the source in use alone.
+        val test = instance.startsWith("\$test-")
+        val pkg = settings["package"].orEmpty().trim()
+        if (!test) {
+            synchronized(holders) {
+                val holder = holders[pkg]
+                if (holder != null && holder != instance) throw InvalidException("擴充 $pkg 已經用在另一個來源了")
+            }
+        }
+        val ext = resolve(settings)
         useFlareSolverr(services.flaresolverr)
-        return Extensions(dir)
+        if (!test) Prefs.apply(ext.newSources(), settings)
+        // Sources made after the preferences are written read them anew.
+        val sources = ext.newSources()
+        if (sources.isEmpty()) throw InvalidException("擴充 ${ext.name} 沒有可用的來源")
+        if (!test) synchronized(holders) { holders[pkg] = instance }
+        return Extensions(sources, ext.nsfw) {
+            if (!test) synchronized(holders) { holders.remove(pkg, instance) }
+        }
+    }
+
+    /**
+     * resolve finds the extension the settings name, downloading it when
+     * needed. When the repository is out of reach or no longer lists it,
+     * the APK downloaded from it before is used.
+     */
+    private suspend fun resolve(settings: Map<String, String>): Extension {
+        val location = settings["repo"].orEmpty().trim()
+        val pkg = settings["package"].orEmpty().trim()
+        if (pkg.isEmpty()) throw InvalidException("請選擇擴充")
+        val apk: File =
+            try {
+                val repo = Repos.get(location)
+                val entry = repo.entries.find { it.pkg == pkg }
+                when {
+                    entry != null -> Repos.apk(repo, entry)
+                    repo.isFolder -> throw InvalidException("擴充庫裡沒有 $pkg")
+                    else -> Repos.cachedApk(location, pkg) ?: throw InvalidException("擴充庫裡沒有 $pkg")
+                }
+            } catch (e: RemoteException) {
+                Repos.cachedApk(location, pkg) ?: throw e
+            }
+        val ext =
+            try {
+                ExtensionLoader.load(apk)
+            } catch (e: Exception) {
+                throw InvalidException("無法載入擴充：${e.message}")
+            }
+        if (ext.pkgName != pkg) throw InvalidException("APK 的套件是 ${ext.pkgName}，不是 $pkg")
+        return ext
     }
 
     /** useFlareSolverr sets the FlareSolverr of every source: Lorek's, as all instances share it. */

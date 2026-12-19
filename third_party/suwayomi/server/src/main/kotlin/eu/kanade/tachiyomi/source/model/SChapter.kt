@@ -14,6 +14,15 @@ interface SChapter : Serializable {
 
     var scanlator: String?
 
+    /** The groups that made the chapter; scanlator split when not given. @since tachiyomix 1.7 */
+    var scanlators: List<String>
+
+    /** @since tachiyomix 1.7 */
+    var thumbnail: Thumbnail?
+
+    /** @since tachiyomix 1.7 */
+    var hasMusic: Boolean
+
     var date_upload: Long
 
     /**
@@ -36,6 +45,11 @@ interface SChapter : Serializable {
         chapter_number = other.chapter_number
         scanlator = other.scanlator
     }
+
+    class Thumbnail(
+        val url: String,
+        val aspectRatio: Double = 1.0,
+    ) : Serializable
 
     companion object {
         fun create(): SChapter = SChapterImpl()

@@ -161,7 +161,19 @@ class Server(
         when (method) {
             Method.INITIALIZE -> {
                 decode<InitializeParams>(params)
-                return encode(InitializeResult(PROTOCOL_VERSION, plugin.name, plugin.settings))
+                return encode(InitializeResult(PROTOCOL_VERSION, plugin.name, plugin.settings, plugin.features))
+            }
+
+            Method.SUGGEST -> {
+                val p = decode<SuggestParams>(params)
+                val options = plugin.suggest(p.key, p.query, p.settings) ?: throw RpcException(Code.METHOD_NOT_FOUND, "unknown method $method")
+                return encode(SuggestResult(options))
+            }
+
+            Method.FIELDS -> {
+                val p = decode<FieldsParams>(params)
+                val fields = plugin.fields(p.settings) ?: throw RpcException(Code.METHOD_NOT_FOUND, "unknown method $method")
+                return encode(FieldsResult(fields))
             }
 
             Method.OPEN -> {

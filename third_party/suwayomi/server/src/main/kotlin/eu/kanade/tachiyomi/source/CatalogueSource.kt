@@ -17,6 +17,15 @@ interface CatalogueSource : Source {
      */
     override val lang: String
 
+    /** @since tachiyomix 1.7 */
+    val supportsRelatedMangas: Boolean get() = false
+
+    val disableRelatedMangasBySearch: Boolean get() = false
+
+    val disableRelatedMangas: Boolean get() = false
+
+    suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = throw UnsupportedOperationException("Unsupported!")
+
     @Suppress("DEPRECATION")
     override suspend fun getPopularManga(page: Int): MangasPage = fetchPopularManga(page).awaitSingle()
 

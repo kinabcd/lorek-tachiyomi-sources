@@ -14,6 +14,19 @@ interface Plugin {
      * which is then closed.
      */
     suspend fun open(instance: String, settings: Map<String, String>, services: Services): Instance
+
+    /** suggest gives values of field key matching query; served when settings mark the field. */
+    suspend fun suggest(
+        key: String,
+        query: String,
+        settings: Map<String, String>,
+    ): List<Option>? = null
+
+    /** fields gives the fields that the settings filled in so far add; null when not served. */
+    suspend fun fields(settings: Map<String, String>): List<Field>? = null
+
+    /** features are the optional methods served: "suggest", "fields". */
+    val features: List<String> get() = emptyList()
 }
 
 /** Instance is an open source. Methods a source lacks throw NotFoundException or WrongKindException. */

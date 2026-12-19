@@ -1,5 +1,6 @@
 package lorek.tachiyomi
 
+import android.os.Bundle
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceFactory
@@ -15,19 +16,34 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-/** Extension is a loaded extension APK and its sources. */
+/** Extension is an extension APK made ready to run: converted, with what its manifest says. */
 class Extension(
     val apk: File,
     val pkgName: String,
     val name: String,
     val version: String,
     val nsfw: Boolean,
-    val sources: List<CatalogueSource>,
-)
+    private val jar: File,
+    private val classes: List<String>,
+) {
+    /**
+     * newSources makes the sources of the extension anew, so that they read
+     * their preferences again.
+     */
+    suspend fun newSources(): List<CatalogueSource> =
+        classes
+            .flatMap { className ->
+                when (val main = PackageTools.loadExtensionSources(jar.toPath(), className)) {
+                    is SourceFactory -> main.createSources()
+                    is Source -> listOf(main)
+                    else -> error("$className is not a source")
+                }
+            }.filterIsInstance<CatalogueSource>()
+}
 
 /**
- * ExtensionLoader loads extension APKs. Each is converted once to a jar in
- * the data folder, named by the hash of the APK, and loaded once per process.
+ * ExtensionLoader makes extension APKs ready to run. Each is converted once
+ * to a jar in the data folder, named by the hash of the APK.
  */
 object ExtensionLoader {
     private val logger = KotlinLogging.logger {}
@@ -47,20 +63,7 @@ object ExtensionLoader {
     private val failed = ConcurrentHashMap<String, String>() // by APK hash: why
     private val lock = Mutex()
 
-    /** loadAll loads the APKs of dir, logging and skipping those that fail. */
-    suspend fun loadAll(dir: File): List<Extension> =
-        apks(dir).mapNotNull { apk ->
-            try {
-                load(apk)
-            } catch (e: Exception) {
-                null
-            }
-        }
-
-    /** apks are the extension APKs of dir, by name. */
-    fun apks(dir: File): List<File> = dir.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) }.orEmpty().sortedBy { it.name }
-
-    /** load loads apk, or returns it already loaded. A failure is remembered until the APK changes. */
+    /** load makes apk ready, or returns it already made. A failure is remembered until the APK changes. */
     suspend fun load(apk: File): Extension {
         Runtime.ensureStarted()
         val hash = hashOf(apk)
@@ -74,12 +77,18 @@ object ExtensionLoader {
                 val why = "${apk.name}: ${e.message ?: e}"
                 logger.warn(e) { "Failed to load extension $why" }
                 failed[hash] = why
-                throw e
+                throw IllegalStateException(why, e)
             }
         }
     }
 
-    private suspend fun loadNew(
+    /** nsfw reads whether a manifest marks an extension as for adults. */
+    fun nsfw(meta: Bundle): Boolean =
+        listOf(PackageTools.METADATA_CONTENT_WARNING, PackageTools.METADATA_NSFW).any {
+            (meta.getString(it)?.toIntOrNull() ?: runCatching { meta.getInt(it) }.getOrDefault(0)) > 0
+        }
+
+    private fun loadNew(
         apk: File,
         hash: String,
     ): Extension {
@@ -101,22 +110,9 @@ object ExtensionLoader {
             meta.getString(PackageTools.METADATA_NAME)
                 ?: info.applicationInfo.nonLocalizedLabel?.toString()?.substringAfter("Tachiyomi: ")
                 ?: pkgName
-        val nsfw =
-            listOf(PackageTools.METADATA_CONTENT_WARNING, PackageTools.METADATA_NSFW).any {
-                (meta.getString(it)?.toIntOrNull() ?: meta.getInt(it)) > 0
-            }
-
-        val jar = jarOf(apk, hash)
-        val sources =
-            classes.flatMap { className ->
-                when (val main = PackageTools.loadExtensionSources(jar.toPath(), className)) {
-                    is SourceFactory -> main.createSources()
-                    is Source -> listOf(main)
-                    else -> error("$className is not a source")
-                }
-            }
-        logger.info { "Loaded ${apk.name}: $name ${info.versionName}, ${sources.size} sources" }
-        return Extension(apk, pkgName, name, info.versionName, nsfw, sources.filterIsInstance<CatalogueSource>())
+        val ext = Extension(apk, pkgName, name, info.versionName, nsfw(meta), jarOf(apk, hash), classes)
+        logger.info { "Loaded ${apk.name}: $name ${info.versionName}" }
+        return ext
     }
 
     /** jarOf converts apk to a jar, with its assets, unless it already is. */
@@ -125,12 +121,15 @@ object ExtensionLoader {
         hash: String,
     ): File {
         val dir = File(Runtime.dataDir, "extensions").apply { mkdirs() }
-        val jar = File(dir, "$hash.jar")
+        val name = "$hash-${Dex2Jar.VERSION}"
+        val jar = File(dir, "$name.jar")
         if (jar.isFile) return jar
-        val dex = File(dir, "$hash.dex.jar")
-        val tmp = File(dir, "$hash.jar.tmp")
+        // Jars of older conversions are no longer used.
+        dir.listFiles { f -> f.name.startsWith(hash) && f.name.endsWith(".jar") }?.forEach { it.delete() }
+        val dex = File(dir, "$name.dex.jar")
+        val tmp = File(dir, "$name.jar.tmp")
         try {
-            PackageTools.dex2jar(apk.toPath(), dex.toPath())
+            Dex2Jar.convert(apk, dex)
             check(dex.isFile) { "dex2jar failed" }
             // Extensions read their assets as resources of their class loader.
             ZipOutputStream(tmp.outputStream()).use { out ->

@@ -22,6 +22,8 @@ object Method {
     const val COVER = "cover"
     const val PAGE = "page"
     const val ASSET = "asset"
+    const val SUGGEST = "suggest"
+    const val FIELDS = "fields"
     const val SHUTDOWN = "shutdown"
     const val CANCEL = "\$/cancelRequest"
 }
@@ -70,10 +72,19 @@ data class Error(val code: Int, val message: String)
 @Serializable
 data class InitializeParams(val protocol: Int)
 
+/** InitializeResult says what the plugin is; features are the optional methods it serves. */
 @Serializable
-data class InitializeResult(val protocol: Int, val name: String, val settings: List<Field>)
+data class InitializeResult(
+    val protocol: Int,
+    val name: String,
+    val settings: List<Field>,
+    val features: List<String> = emptyList(),
+)
 
-/** Field is one setting of an instance; its type is text, url or password. */
+/**
+ * Field is one setting of an instance. Its type is text, url, password,
+ * select, multiselect (a JSON array of values) or bool ("true", "false").
+ */
 @Serializable
 data class Field(
     val key: String,
@@ -83,7 +94,36 @@ data class Field(
     val default: String? = null,
     val placeholder: String? = null,
     val help: String? = null,
+    /** The choices of a select or multiselect. */
+    val options: List<Option>? = null,
+    /** Values of this text field are suggested as one types (suggest). */
+    val suggest: Boolean = false,
 )
+
+@Serializable
+data class Option(
+    val value: String,
+    val label: String,
+    val detail: String? = null,
+)
+
+// ---- settings form ----
+
+@Serializable
+data class SuggestParams(
+    val key: String,
+    val query: String = "",
+    val settings: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class SuggestResult(val options: List<Option>)
+
+@Serializable
+data class FieldsParams(val settings: Map<String, String> = emptyMap())
+
+@Serializable
+data class FieldsResult(val fields: List<Field>)
 
 // ---- instances ----
 

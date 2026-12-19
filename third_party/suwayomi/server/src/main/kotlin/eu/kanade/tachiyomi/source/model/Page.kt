@@ -12,6 +12,18 @@ open class Page(
     // Deprecated but can't be deleted due to extensions
     @Transient var uri: Uri? = null,
 ) : ProgressListener {
+    /** The music to play from this page on. @since tachiyomix 1.7 */
+    var musicKey: String? = null
+
+    /** The constructor of tachiyomix 1.7, without index and uri. */
+    constructor(
+        url: String = "",
+        imageUrl: String? = null,
+        musicKey: String? = null,
+    ) : this(0, url, imageUrl) {
+        this.musicKey = musicKey
+    }
+
     private val _progress = MutableStateFlow(0)
     val progress = _progress.asStateFlow()
 

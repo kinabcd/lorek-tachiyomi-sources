@@ -35,7 +35,7 @@ dependencies {
     implementation(libs.bundles.extension)
     implementation(libs.bundles.suwayomi)
     compileOnly(libs.xmlpull)
-    compileOnly(libs.apksig)
+    implementation(libs.apksig)
     compileOnly(libs.android.annotations)
     testImplementation(libs.kotlin.test)
 }

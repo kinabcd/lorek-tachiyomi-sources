@@ -28,25 +28,30 @@ import lorek.tachiyomi.rpc.SeriesDetail
 import lorek.tachiyomi.rpc.Status
 import kotlinx.serialization.json.JsonObject
 import okhttp3.Response
-import java.io.File
 import java.time.Instant
 import java.util.Base64
 import java.util.Collections
 import eu.kanade.tachiyomi.source.model.Page as TPage
 
 /**
- * Extensions is an instance: the sources of the extension APKs in dir.
+ * Extensions is an instance: the sources of an extension, one per language
+ * or site.
  *
  * IDs carry what the sources need, so nothing is stored: a series is
  * "<source id>~<its URL>", a chapter is its URL, both URLs in base64url.
  */
 class Extensions(
-    val dir: File,
+    private val sources: List<CatalogueSource>,
+    private val nsfw: Boolean,
+    private val onClose: () -> Unit = {},
 ) : Instance {
+    private val byID = sources.associateBy { it.id.toString() }
+
     // What a source gave about a series that its ID does not carry: for
     // cover, and for series when the details lack the title.
     private val thumbnails = Collections.synchronizedMap(lru<String, String>(4096))
     private val titles = Collections.synchronizedMap(lru<String, String>(4096))
+    private val chapterNames = Collections.synchronizedMap(lru<String, String>(16384))
 
     // The memos (extensions-lib 1.6) a source keeps on series and chapters,
     // given back to it with them; only for as long as the process runs.
@@ -56,17 +61,16 @@ class Extensions(
     private val pageLists = Collections.synchronizedMap(lru<String, List<TPage>>(64))
 
     override suspend fun catalogs(): CatalogsResult {
+        val names = sources.groupingBy { it.name }.eachCount()
         val catalogs =
-            ExtensionLoader.loadAll(dir).flatMap { ext ->
-                ext.sources.map { s ->
-                    Catalog(
-                        id = s.id.toString(),
-                        name = if (ext.sources.size > 1) "${s.name} (${s.lang})" else s.name,
-                        lang = s.lang,
-                        nsfw = ext.nsfw,
-                        latest = s.supportsLatest,
-                    )
-                }
+            sources.map { s ->
+                Catalog(
+                    id = s.id.toString(),
+                    name = if (names.getValue(s.name) > 1) "${s.name} (${s.lang})" else s.name,
+                    lang = s.lang,
+                    nsfw = nsfw,
+                    latest = s.supportsLatest,
+                )
             }
         return CatalogsResult(catalogs, emptyList())
     }
@@ -98,13 +102,20 @@ class Extensions(
     override suspend fun series(id: String): SeriesDetail {
         val (s, url) = locate(id)
         val manga = manga(id, url)
-        val update = remote { s.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true) }
-        val m = update.manga
+        val (m, chapters) =
+            remote {
+                val update = s.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true)
+                update.manga() to update.chapters()
+            }
         keepMemo(id, m.memo)
-        update.chapters.forEach { keepMemo("$id/${encode(it.url)}", it.memo) }
+        chapters.forEach {
+            val key = "$id/${encode(it.url)}"
+            keepMemo(key, it.memo)
+            chapterNames[key] = it.name
+        }
         m.thumbnail_url?.takeIf { it.isNotEmpty() }?.let { thumbnails[id] = it }
         // Sources list chapters from the newest; Lorek reads from the oldest.
-        val units = update.chapters.asReversed().map(::chapter)
+        val units = chapters.asReversed().map(::chapter)
         return SeriesDetail(
             id = id,
             type = Kind.COMIC,
@@ -129,8 +140,8 @@ class Extensions(
         val thumb =
             thumbnails[series] ?: run {
                 val manga = manga(series, url)
-                remote { s.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false) }
-                    .manga.thumbnail_url
+                remote { s.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga() }
+                    .thumbnail_url
                     ?.takeIf { it.isNotEmpty() }
                     ?.also { thumbnails[series] = it }
             } ?: throw NotFoundException("這部作品沒有封面")
@@ -165,6 +176,7 @@ class Extensions(
         val chapter =
             SChapter.create().apply {
                 url = decode(unit)
+                name = chapterNames[key].orEmpty()
                 memos[key]?.let { memo = it }
             }
         val pages = remote { s.getPageList(chapter) }
@@ -177,13 +189,13 @@ class Extensions(
             id = encode(c.url),
             title = c.name,
             number = c.chapter_number.takeIf { it >= 0 }?.toDouble(),
-            group = c.scanlator?.takeIf { it.isNotBlank() },
+            group = c.scanlators.joinToString(", ").ifEmpty { null },
             uploaded = c.date_upload.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).toString() },
         )
 
-    private suspend fun sources(): Map<String, CatalogueSource> = ExtensionLoader.loadAll(dir).flatMap { it.sources }.associateBy { it.id.toString() }
+    override fun close() = onClose()
 
-    private suspend fun source(id: String): CatalogueSource = sources()[id] ?: throw NotFoundException("找不到來源 $id，擴充可能已移除")
+    private fun source(id: String): CatalogueSource = byID[id] ?: throw NotFoundException("找不到來源 $id，擴充可能已更換")
 
     private suspend fun locate(id: String): Pair<CatalogueSource, String> {
         val sid = id.substringBefore('~', "")
@@ -223,7 +235,7 @@ class Extensions(
             .filter { it.isNotEmpty() }
             .distinct()
 
-    private fun tags(m: SManga) = m.genre.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    private fun tags(m: SManga) = m.genres.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
     private fun status(m: SManga) =
         when (m.status) {
