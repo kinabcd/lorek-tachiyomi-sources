@@ -1,11 +1,10 @@
 package lorek.tachiyomi
 
 import android.os.Looper
-import android.webkit.WebView
 import ca.gosyer.appdirs.AppDirs
 import eu.kanade.tachiyomi.App
 import eu.kanade.tachiyomi.createAppModule
-import lorek.tachiyomi.webview.HtmlUnitWebViewProvider
+import lorek.tachiyomi.webview.WebViews
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import suwayomi.tachidesk.server.ApplicationDirs
@@ -25,6 +24,10 @@ object Runtime {
     /** dataDir keeps the converted extensions, their preferences and cookies. */
     @Volatile
     var dataDir: File = defaultDataDir()
+
+    /** chromium is the program that WebViews can run on; without one they run on HtmlUnit. */
+    @Volatile
+    var chromium: File? = null
 
     private val started by lazy { start() }
 
@@ -58,7 +61,7 @@ object Runtime {
             )
         }
         AndroidCompatInitializer().init()
-        WebView.setProviderFactory { HtmlUnitWebViewProvider(it) }
+        WebViews.start(chromium, File(root, "chromium"))
         AndroidCompat().startApp(app)
     }
 

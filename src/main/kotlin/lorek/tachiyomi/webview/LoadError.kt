@@ -1,7 +1,9 @@
-package android.webkit
+package lorek.tachiyomi.webview
 
-/** LoadError is a WebResourceError, whose constructor only its own package can call. */
-class LoadError(
+import android.webkit.WebResourceError
+import android.webkit.WebViewClient
+
+internal class LoadError(
     private val description: String,
 ) : WebResourceError() {
     override fun getErrorCode() = WebViewClient.ERROR_UNKNOWN

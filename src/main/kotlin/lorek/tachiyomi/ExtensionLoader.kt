@@ -7,6 +7,10 @@ import eu.kanade.tachiyomi.source.SourceFactory
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
 import suwayomi.tachidesk.manga.impl.util.PackageTools
 import java.io.File
 import java.security.MessageDigest
@@ -23,9 +27,49 @@ class Extension(
     val name: String,
     val version: String,
     val nsfw: Boolean,
-    private val jar: File,
+    val jar: File,
     private val classes: List<String>,
 ) {
+    /** usesWebView: some class of it makes a WebView, or is one. Many more only mention the type. */
+    val usesWebView by lazy {
+        var found = false
+        val finder =
+            object : ClassVisitor(Opcodes.ASM9) {
+                override fun visit(
+                    version: Int,
+                    access: Int,
+                    name: String,
+                    signature: String?,
+                    superName: String?,
+                    interfaces: Array<out String>?,
+                ) {
+                    if (superName == WEB_VIEW) found = true
+                }
+
+                override fun visitMethod(
+                    access: Int,
+                    name: String,
+                    descriptor: String,
+                    signature: String?,
+                    exceptions: Array<out String>?,
+                ) = object : MethodVisitor(Opcodes.ASM9) {
+                    override fun visitTypeInsn(
+                        opcode: Int,
+                        type: String,
+                    ) {
+                        if (opcode == Opcodes.NEW && type == WEB_VIEW) found = true
+                    }
+                }
+            }
+        ZipFile(jar).use { zip ->
+            zip.entries().asSequence().filter { it.name.endsWith(".class") }.any { e ->
+                val code = zip.getInputStream(e).use { it.readBytes() }
+                ClassReader(code).accept(finder, ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES)
+                found
+            }
+        }
+    }
+
     /**
      * newSources makes the sources of the extension anew, so that they read
      * their preferences again.
@@ -39,6 +83,10 @@ class Extension(
                     else -> error("$className is not a source")
                 }
             }.filterIsInstance<CatalogueSource>()
+
+    private companion object {
+        const val WEB_VIEW = "android/webkit/WebView"
+    }
 }
 
 /**

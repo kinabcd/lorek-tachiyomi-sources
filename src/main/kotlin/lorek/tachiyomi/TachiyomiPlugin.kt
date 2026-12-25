@@ -1,5 +1,6 @@
 package lorek.tachiyomi
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import lorek.tachiyomi.rpc.Field
 import lorek.tachiyomi.rpc.Instance
 import lorek.tachiyomi.rpc.InvalidException
@@ -7,6 +8,7 @@ import lorek.tachiyomi.rpc.Option
 import lorek.tachiyomi.rpc.Plugin
 import lorek.tachiyomi.rpc.RemoteException
 import lorek.tachiyomi.rpc.Services
+import lorek.tachiyomi.webview.WebViews
 import suwayomi.tachidesk.server.serverConfig
 import java.io.File
 
@@ -15,6 +17,9 @@ import java.io.File
  * a repository, an index on the web or a folder of APKs.
  */
 object TachiyomiPlugin : Plugin {
+    // Not before serve has set System.out aside for the protocol: the first logger writes to it.
+    private val logger by lazy { KotlinLogging.logger {} }
+
     override val name = "Tachiyomi 擴充"
 
     override val settings =
@@ -72,7 +77,20 @@ object TachiyomiPlugin : Plugin {
         }
     }
 
-    override suspend fun fields(settings: Map<String, String>) = Prefs.fields(resolve(settings).newSources())
+    override suspend fun fields(settings: Map<String, String>): List<Field> {
+        val ext = resolve(settings)
+        return Prefs.fields(ext.newSources()) + listOfNotNull(CHROMIUM.takeIf { ext.usesWebView && WebViews.hasChromium })
+    }
+
+    /** CHROMIUM is a field of the extensions that use a WebView. */
+    private val CHROMIUM =
+        Field(
+            key = "webview.chromium",
+            label = "WebView 使用 Chromium",
+            type = "bool",
+            default = "true",
+            help = "這個擴充會用瀏覽器讀取網站。Chromium 相容性較好，但執行時約多用 400 MB 記憶體；關閉後改用內建的 HtmlUnit。",
+        )
 
     // The instance using each package: two would share its preferences.
     private val holders = mutableMapOf<String, String>() // package → instance
@@ -93,7 +111,20 @@ object TachiyomiPlugin : Plugin {
         }
         val ext = resolve(settings)
         useFlareSolverr(services.flaresolverr)
-        if (!test) Prefs.apply(ext.newSources(), settings)
+        if (!test) {
+            Prefs.apply(ext.newSources(), settings)
+            val use = settings[CHROMIUM.key] != "false"
+            WebViews.useChromium(ext.jar, use)
+            if (ext.usesWebView) {
+                val browser =
+                    when {
+                        !WebViews.hasChromium -> "HtmlUnit, as there is no Chromium"
+                        !use -> "HtmlUnit, as Chromium is turned off in its settings"
+                        else -> "Chromium"
+                    }
+                logger.info { "${ext.name}: WebView uses $browser" }
+            }
+        }
         // Sources made after the preferences are written read them anew.
         val sources = ext.newSources()
         if (sources.isEmpty()) throw InvalidException("擴充 ${ext.name} 沒有可用的來源")

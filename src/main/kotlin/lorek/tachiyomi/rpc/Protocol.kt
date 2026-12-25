@@ -1,6 +1,6 @@
 // Package lorek.tachiyomi.rpc is Lorek's source plugin protocol (v1): JSON-RPC
 // 2.0, one message per line, requests from Lorek on standard input and
-// responses on standard output. See docs/source-plugin.md in Lorek.
+// responses on standard output.
 package lorek.tachiyomi.rpc
 
 import kotlinx.serialization.SerialName

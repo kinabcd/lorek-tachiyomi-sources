@@ -53,11 +53,23 @@
 
 作品的 ID 是「來源 ID～作品網址」，章節的 ID 是章節網址，都不需要另外儲存，所以資料夾遺失也不影響 Lorek 裡的連結。
 
+### WebView 使用 Chromium
+
+少數擴充用 WebView 讀取頁面。`PATH` 裡有 `chromium` 時，WebView 會在 headless Chromium 上執行；沒有，或是無法啟動時，改用內建的 HtmlUnit。
+
+- 會用到 WebView 的擴充，來源設定裡有「WebView 使用 Chromium」，可以關閉。
+- 要用別的程式（例如 `chrome-headless-shell`），在 `args` 加上 `"--chromium"` 與它的名稱或路徑。
+- 使用的是哪一個，以及 Chromium 的啟動與結束，都會寫在 log。
+- 第一次用到 WebView 時才啟動，閒置 60 秒後結束。執行時約多用 400 MB 記憶體。
+- 不會用到平常瀏覽器的設定檔，也不開啟網路埠。
+- 以 root 執行時（例如容器裡），Chromium 會因為沙箱而拒絕啟動。要使用它，請以一般使用者執行。
+- 需要 `/bin/sh`，在 Windows 上一律使用 HtmlUnit。
+
 ## 限制
 
-- WebView 以 [HtmlUnit](https://github.com/HtmlUnit/htmlunit) 代替瀏覽器：能載入頁面、執行腳本、攔截請求與使用 JavaScript 介面，但不會畫出畫面，也不認得較新的語法（`class`、`async`／`await`）、WebAssembly 與 WebGL。需要這些的網站，以及要用 WebView 通過 Cloudflare 等驗證的擴充，仍然會失敗。後續可試的做法見 [docs/webview.md](docs/webview.md)。
+- 沒有 Chromium 時，WebView 以 [HtmlUnit](https://github.com/HtmlUnit/htmlunit) 代替瀏覽器：能載入頁面、執行腳本、攔截請求與使用 JavaScript 介面，但不會畫出畫面，也不認得較新的語法（`class`、`async`／`await`）、WebAssembly 與 WebGL。需要這些的網站要有 Chromium（見「WebView 使用 Chromium」）。要靠 WebView 通過 Cloudflare 等驗證的擴充，兩者都不保證能用。細節見 [docs/webview.md](docs/webview.md)。
 - 有 Cloudflare 驗證的網站，透過 Lorek 設定的 FlareSolverr 處理。
-- 支援 extensions-lib 1.3–1.6，以及擴充已經在用的 tachiyomix 1.7 API。R8 內嵌建構子的地方、dex2jar 算錯的 stack map frame 與對介面靜態方法的呼叫，在轉換時修正（`Dex2Jar.kt`）。1.6 的 `memo`（擴充存在作品上的資料）只保留在記憶體，外掛重新啟動後就沒有了。
+- 支援 extensions-lib 1.3–1.6，以及擴充使用的 tachiyomix 1.7 API。R8 內嵌建構子的地方、dex2jar 算錯的 stack map frame 與對介面靜態方法的呼叫，在轉換時修正（`Dex2Jar.kt`）。1.6 的 `memo`（擴充存在作品上的資料）只保留在記憶體，外掛重新啟動後就沒有了。
 - jar 約 125 MB，大多是執行 JavaScript 的 GraalJS 與 ICU。
 
 ## 授權

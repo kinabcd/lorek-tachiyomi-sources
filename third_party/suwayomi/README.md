@@ -13,7 +13,7 @@ The build compiles them with the plugin (see `build.gradle.kts`). What they refe
 
 ## Changes from upstream
 
-- Removed the Chromium (JCEF) WebView backend: `AndroidCompat/src/main/java/org/chromium`, `com/android/webview/chromium`, `xyz/nulldev/androidcompat/webkit/{KcefHelper,KcefWebViewProvider,CefHelper}.kt` (`KcefWebSettings.kt` stays, as it needs no Chromium). `AndroidCompatInitializer.kt` no longer sets the WebView provider; `src/main/kotlin/lorek/tachiyomi/Runtime.kt` sets one on HtmlUnit.
+- Removed the Chromium (JCEF) WebView backend: `AndroidCompat/src/main/java/org/chromium`, `com/android/webview/chromium`, `xyz/nulldev/androidcompat/webkit/{KcefHelper,KcefWebViewProvider,CefHelper}.kt` (`KcefWebSettings.kt` stays, as it needs no Chromium). `AndroidCompatInitializer.kt` does not set the WebView provider; `src/main/kotlin/lorek/tachiyomi/Runtime.kt` sets one on HtmlUnit or on a Chromium of the system.
 - Removed `NotoColorEmoji-Regular.ttf` (24 MB), which nothing loads.
 - Not taken from `server/.../eu/kanade/tachiyomi`: `source/local` and `util/storage`.
 - Added the extension API of tachiyomix 1.7 that extensions already use: `SManga` (`banner`, `contentRating`, `genres`, `trackers`, `readingMode` and their enums, `altTitles`, `language`, `originalLanguage`, `rating`, `externalLinks`, `extraInfo`, `stats`; `getGenres()` became the `genres` property), `SChapter` (`scanlators`, `thumbnail`, `hasMusic`, `volume`, `number`, `language`, `contentAccess`, `note`, `stats`), `Page` (`musicKey` and the constructor without `index`), `SMangaUpdate` (fetched by suspend functions) and the related-manga members of `CatalogueSource`.
