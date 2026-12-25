@@ -48,5 +48,19 @@ class SMangaImpl : SManga {
 
     override var initialized: Boolean = false
 
+    override var altTitles: List<String> = emptyList()
+
+    override var language: String? = null
+
+    override var originalLanguage: String? = null
+
+    override var rating: SManga.Rating? = null
+
+    override var externalLinks: List<SManga.ExternalLink> = emptyList()
+
+    override var extraInfo: List<SManga.ExtraInfo> = emptyList()
+
+    override var stats: SManga.Stats = SManga.Stats()
+
     override var memo: JsonObject = JsonObject.EMPTY
 }

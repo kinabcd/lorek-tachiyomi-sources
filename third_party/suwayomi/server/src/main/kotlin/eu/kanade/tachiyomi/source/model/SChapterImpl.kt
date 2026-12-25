@@ -12,6 +12,14 @@ class SChapterImpl : SChapter {
 
     override var chapter_number: Float = -1f
 
+    override var volume: String? = null
+
+    override var number: String? = null
+        set(value) {
+            field = value
+            value?.toFloatOrNull()?.takeIf { it.isFinite() }?.let { chapter_number = it }
+        }
+
     override var scanlator: String? = null
 
     private var givenScanlators: List<String>? = null
@@ -32,6 +40,14 @@ class SChapterImpl : SChapter {
     override var hasMusic: Boolean = false
 
     override var date_upload: Long = 0
+
+    override var language: String? = null
+
+    override var contentAccess: SChapter.ContentAccess = SChapter.ContentAccess.Open
+
+    override var note: String? = null
+
+    override var stats: SChapter.Stats = SChapter.Stats()
 
     override var memo: JsonObject = JsonObject.EMPTY
 }

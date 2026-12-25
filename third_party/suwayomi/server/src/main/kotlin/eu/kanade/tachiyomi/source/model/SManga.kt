@@ -10,6 +10,9 @@ interface SManga : Serializable {
 
     var title: String
 
+    /** @since tachiyomix 1.7 */
+    var altTitles: List<String>
+
     var thumbnail_url: String?
 
     /** A wide image for headers. @since tachiyomix 1.7 */
@@ -20,6 +23,15 @@ interface SManga : Serializable {
     var author: String?
 
     var status: Int
+
+    /** @since tachiyomix 1.7 */
+    var language: String?
+
+    /** @since tachiyomix 1.7 */
+    var originalLanguage: String?
+
+    /** @since tachiyomix 1.7 */
+    var rating: Rating?
 
     /** Age-based content rating; null if unknown. @since tachiyomix 1.7 */
     var contentRating: ContentRating?
@@ -40,6 +52,15 @@ interface SManga : Serializable {
     var update_strategy: UpdateStrategy
 
     var initialized: Boolean
+
+    /** @since tachiyomix 1.7 */
+    var externalLinks: List<ExternalLink>
+
+    /** @since tachiyomix 1.7 */
+    var extraInfo: List<ExtraInfo>
+
+    /** @since tachiyomix 1.7 */
+    var stats: Stats
 
     /**
      * Extra metadata associated with the manga.
@@ -71,6 +92,13 @@ interface SManga : Serializable {
             it.thumbnail_url = thumbnail_url
             it.update_strategy = update_strategy
             it.initialized = initialized
+            it.altTitles = altTitles
+            it.language = language
+            it.originalLanguage = originalLanguage
+            it.rating = rating
+            it.externalLinks = externalLinks
+            it.extraInfo = extraInfo
+            it.stats = stats
         }
 
     enum class Tracker {
@@ -91,6 +119,28 @@ interface SManga : Serializable {
 
     enum class ReadingMode { RightToLeft, LeftToRight, LongStrip }
 
+    class Rating(
+        val score: Int,
+        val votes: Int? = null,
+    ) : Serializable
+
+    class ExternalLink(
+        val label: String,
+        val url: String,
+        val language: String? = null,
+    ) : Serializable
+
+    class ExtraInfo(
+        val label: String,
+        val value: String,
+    ) : Serializable
+
+    data class Stats(
+        val views: Long? = null,
+        val likes: Long? = null,
+        val followers: Long? = null,
+    ) : Serializable
+
     companion object {
         const val UNKNOWN = 0
         const val ONGOING = 1
@@ -99,6 +149,8 @@ interface SManga : Serializable {
         const val PUBLISHING_FINISHED = 4
         const val CANCELLED = 5
         const val ON_HIATUS = 6
+        const val DROPPED = 7
+        const val UPCOMING = 8
 
         fun create(): SManga = SMangaImpl()
     }
