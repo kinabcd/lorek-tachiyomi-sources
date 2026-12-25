@@ -55,7 +55,7 @@
 
 ## 限制
 
-- WebView 以 [HtmlUnit](https://github.com/HtmlUnit/htmlunit) 代替瀏覽器：能載入頁面、執行腳本、攔截請求與使用 JavaScript 介面，但不會畫出畫面，也不認得較新的語法（`class`、`async`／`await`）、WebAssembly 與 WebGL。需要這些的網站，以及要用 WebView 通過 Cloudflare 等驗證的擴充，仍然會失敗。
+- WebView 以 [HtmlUnit](https://github.com/HtmlUnit/htmlunit) 代替瀏覽器：能載入頁面、執行腳本、攔截請求與使用 JavaScript 介面，但不會畫出畫面，也不認得較新的語法（`class`、`async`／`await`）、WebAssembly 與 WebGL。需要這些的網站，以及要用 WebView 通過 Cloudflare 等驗證的擴充，仍然會失敗。後續可試的做法見 [docs/webview.md](docs/webview.md)。
 - 有 Cloudflare 驗證的網站，透過 Lorek 設定的 FlareSolverr 處理。
 - 支援 extensions-lib 1.3–1.6，以及擴充已經在用的 tachiyomix 1.7 API。R8 內嵌建構子的地方、dex2jar 算錯的 stack map frame 與對介面靜態方法的呼叫，在轉換時修正（`Dex2Jar.kt`）。1.6 的 `memo`（擴充存在作品上的資料）只保留在記憶體，外掛重新啟動後就沒有了。
 - jar 約 125 MB，大多是執行 JavaScript 的 GraalJS 與 ICU。
