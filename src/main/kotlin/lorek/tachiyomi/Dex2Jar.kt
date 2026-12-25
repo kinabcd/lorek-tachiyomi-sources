@@ -16,7 +16,10 @@ import com.googlecode.dex2jar.tools.BaksmaliBaseDexExceptionHandler
 import io.github.oshai.kotlinlogging.KotlinLogging
 import suwayomi.tachidesk.manga.impl.util.BytecodeEditor
 import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -37,12 +40,15 @@ import java.util.zip.ZipOutputStream
  * dex2jar also computes the stack map frames without knowing the classes
  * of the APK, so a value that is one of several of them becomes an Object.
  * The frames are computed again, with the classes of the APK known.
+ *
+ * And it calls the static methods of an interface, such as the $default ones
+ * of Kotlin, as those of a class, which the JVM refuses.
  */
 object Dex2Jar {
     private val logger = KotlinLogging.logger {}
 
     /** VERSION changes when the conversion does, so that older jars are made again. */
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun convert(
         apk: File,
@@ -69,12 +75,12 @@ object Dex2Jar {
             handler.dump(log.toPath(), emptyArray())
             error("dex2jar failed, see $log")
         }
-        computeFrames(jar, reader)
+        mendClasses(jar, reader)
         BytecodeEditor.fixAndroidClasses(jar.toPath())
     }
 
-    /** computeFrames computes the stack map frames of the classes in jar again. */
-    private fun computeFrames(
+    /** mendClasses computes the stack map frames of the classes in jar again, and mends their calls of interfaces. */
+    private fun mendClasses(
         jar: File,
         classes: Mended,
     ) {
@@ -87,7 +93,7 @@ object Dex2Jar {
                         if (e.name.endsWith(".class")) {
                             val cr = ClassReader(input.readBytes())
                             val cw = FrameWriter(classes)
-                            cr.accept(cw, ClassReader.SKIP_FRAMES)
+                            cr.accept(InterfaceCalls(cw, classes), ClassReader.SKIP_FRAMES)
                             out.write(cw.toByteArray())
                         } else {
                             input.copyTo(out)
@@ -99,6 +105,32 @@ object Dex2Jar {
         } finally {
             tmp.delete()
         }
+    }
+
+    /** InterfaceCalls marks the calls that are of an interface's own methods as such. */
+    private class InterfaceCalls(
+        next: ClassVisitor,
+        private val classes: Mended,
+    ) : ClassVisitor(Opcodes.ASM9, next) {
+        override fun visitMethod(
+            access: Int,
+            name: String,
+            descriptor: String,
+            signature: String?,
+            exceptions: Array<out String>?,
+        ): MethodVisitor =
+            object : MethodVisitor(Opcodes.ASM9, super.visitMethod(access, name, descriptor, signature, exceptions)) {
+                override fun visitMethodInsn(
+                    opcode: Int,
+                    owner: String,
+                    name: String,
+                    descriptor: String,
+                    isInterface: Boolean,
+                ) {
+                    val own = opcode == Opcodes.INVOKESTATIC || opcode == Opcodes.INVOKESPECIAL
+                    super.visitMethodInsn(opcode, owner, name, descriptor, isInterface || (own && classes.isInterface(owner)))
+                }
+            }
     }
 
     private class FrameWriter(

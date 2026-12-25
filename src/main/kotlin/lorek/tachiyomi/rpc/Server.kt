@@ -111,6 +111,8 @@ class Server(
                 } catch (e: CancellationException) {
                     reply(id, null, Error(Code.CANCELLED, "cancelled"))
                 } catch (e: Throwable) {
+                    // An extension's own message may hide what went wrong.
+                    generateSequence(e.cause) { it.cause }.lastOrNull()?.let { log("plugin: $method: $e, caused by $it") }
                     reply(id, null, toError(e))
                 } finally {
                     running.remove(key)
