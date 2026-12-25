@@ -60,6 +60,7 @@ polyglot-core = { module = "org.graalvm.polyglot:polyglot", version.ref = "polyg
 polyglot-graaljs = { module = "org.graalvm.polyglot:js-community", version.ref = "polyglot" }
 settings-core = { module = "com.russhwolf:multiplatform-settings-jvm", version.ref = "settings" }
 settings-serialization = { module = "com.russhwolf:multiplatform-settings-serialization-jvm", version.ref = "settings" }
+htmlunit = "org.htmlunit:htmlunit:5.10.0"
 icu4j = "com.ibm.icu:icu4j:79.1"
 twelvemonkeys-common-lang = { module = "com.twelvemonkeys.common:common-lang", version.ref = "twelvemonkeys" }
 twelvemonkeys-common-io = { module = "com.twelvemonkeys.common:common-io", version.ref = "twelvemonkeys" }

@@ -7,6 +7,8 @@
         </encoder>
     </appender>
     <logger name="lorek" level="INFO"/>
+    <!-- It warns of all that is odd in a web page. -->
+    <logger name="org.htmlunit" level="ERROR"/>
     <root level="WARN">
         <appender-ref ref="STDERR"/>
     </root>

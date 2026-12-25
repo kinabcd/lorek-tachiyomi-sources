@@ -1,9 +1,11 @@
 package lorek.tachiyomi
 
 import android.os.Looper
+import android.webkit.WebView
 import ca.gosyer.appdirs.AppDirs
 import eu.kanade.tachiyomi.App
 import eu.kanade.tachiyomi.createAppModule
+import lorek.tachiyomi.webview.HtmlUnitWebViewProvider
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import suwayomi.tachidesk.server.ApplicationDirs
@@ -56,6 +58,7 @@ object Runtime {
             )
         }
         AndroidCompatInitializer().init()
+        WebView.setProviderFactory { HtmlUnitWebViewProvider(it) }
         AndroidCompat().startApp(app)
     }
 
